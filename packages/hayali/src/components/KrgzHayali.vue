@@ -244,7 +244,7 @@ const toolbarProps = computed(() => ({
         class="min-h-0 flex-1"
       >
         <ResizablePanel
-          :default-size="30"
+          :default-size="40"
           data-hf-pane="lesson"
           data-testid="lesson-pane"
         >
@@ -259,7 +259,7 @@ const toolbarProps = computed(() => ({
         </ResizablePanel>
         <ResizableHandle data-hf-handle />
         <ResizablePanel
-          :default-size="70"
+          :default-size="60"
           data-hf-pane="sandbox"
           data-testid="sandbox-pane"
         >
