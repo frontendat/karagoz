@@ -180,6 +180,7 @@ const { actualShownPanels, isShown, togglePanel, toggleDrawer } =
           auto-save-id="krgz-sandbox-main-panels"
           class="h-full"
           direction="horizontal"
+          :dir="t('krgz.dir')"
         >
           <template v-if="isShown.code">
             <ResizablePanel :default-size="50">

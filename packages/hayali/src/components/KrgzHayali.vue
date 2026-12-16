@@ -238,7 +238,11 @@ const toolbarProps = computed(() => ({
           </TabsList>
         </Tabs>
       </div>
-      <ResizablePanelGroup direction="horizontal" class="min-h-0 flex-1">
+      <ResizablePanelGroup
+        direction="horizontal"
+        :dir="t('krgz.dir')"
+        class="min-h-0 flex-1"
+      >
         <ResizablePanel
           :default-size="30"
           data-hf-pane="lesson"

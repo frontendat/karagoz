@@ -5,6 +5,7 @@ import {
   ResizablePanelGroup,
   ScrollArea,
 } from '@karagoz/shared'
+import { useI18n } from 'vue-i18n'
 
 import { useSandbox } from '../composables'
 import KrgzEditorTabs from './KrgzEditorTabs.vue'
@@ -24,6 +25,7 @@ defineProps<{
   hideExplorer?: boolean
 }>()
 
+const { t } = useI18n()
 const { explorer } = useSandbox()
 </script>
 
@@ -32,6 +34,7 @@ const { explorer } = useSandbox()
     auto-save-id="krgz-sandbox-editor"
     class="h-full"
     direction="horizontal"
+    :dir="t('krgz.dir')"
   >
     <ResizablePanel
       v-show="!hideExplorer && explorer.shown.value"
