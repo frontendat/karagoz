@@ -6,7 +6,7 @@ import {
   type SplitterGroupProps,
   useForwardPropsEmits,
 } from 'radix-vue'
-import { computed, Fragment, type HTMLAttributes } from 'vue'
+import { computed, h, type FunctionalComponent, type HTMLAttributes } from 'vue'
 
 import { cn } from '@/utils'
 
@@ -28,7 +28,11 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
 // radix-vue's splitter only flips drag and keyboard deltas for RTL when the
 // direction comes from a ConfigProvider, so provide one for standalone use.
 // Without `dir`, skip it so an ancestor ConfigProvider (e.g. Docs) still applies.
-const DirProvider = computed(() => (props.dir ? ConfigProvider : Fragment))
+const DirProvider: FunctionalComponent<{ dir?: string }> = (p, { slots }) =>
+  p.dir
+    ? h(ConfigProvider, { dir: p.dir as 'ltr' | 'rtl' }, slots)
+    : slots.default?.()
+DirProvider.props = ['dir']
 // todo remove temporary compilation fix
 const direction = computed((): any => {
   return forwarded.value?.direction ?? 'horizontal'
@@ -36,10 +40,7 @@ const direction = computed((): any => {
 </script>
 
 <template>
-  <component
-    :is="DirProvider"
-    v-bind="props.dir ? { dir: props.dir as 'ltr' | 'rtl' } : {}"
-  >
+  <DirProvider :dir="props.dir">
     <SplitterGroup
       v-bind="forwarded"
       :direction="direction"
@@ -52,5 +53,5 @@ const direction = computed((): any => {
     >
       <slot />
     </SplitterGroup>
-  </component>
+  </DirProvider>
 </template>

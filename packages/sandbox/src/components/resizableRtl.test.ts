@@ -34,6 +34,10 @@ async function firstPanelSizeAfterArrowRight(dir?: 'ltr' | 'rtl') {
 }
 
 describe('ResizablePanelGroup text direction', () => {
+  it('still renders panels when no dir is given', async () => {
+    expect(await firstPanelSizeAfterArrowRight(undefined)).toBeGreaterThan(50)
+  })
+
   afterEach(() => {
     document.body.innerHTML = ''
   })
