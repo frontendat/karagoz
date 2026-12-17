@@ -1,5 +1,11 @@
 # @karagoz/shared
 
+## 1.1.1
+
+### Patch Changes
+
+- Fix for resizing resizable panel groups in RTL.
+
 ## 1.1.0
 
 No changes in this release.
