@@ -1,5 +1,14 @@
 # @karagoz/hayali
 
+## 1.1.1
+
+### Patch Changes
+
+- Fix for resizing resizable panel groups in RTL.
+- Updated dependencies
+  - @karagoz/sandbox@1.1.1
+  - @karagoz/shared@1.1.1
+
 ## 1.1.0
 
 ### Minor Changes
