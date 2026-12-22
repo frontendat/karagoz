@@ -49,12 +49,31 @@ export interface Chapter {
   steps: Step[]
 }
 
+/** A package manager the sandbox can install and start with. */
+export type PackageManager = 'npm' | 'pnpm' | 'yarn'
+
 export interface Lesson {
   chapters: Chapter[]
   /** Base tree mounted at boot, split into immutable and resettable tiers by `immutable`. */
   files?: AdjustmentsTree
   /** Paths mounted once and never reset. */
   immutable?: PathPattern[]
+  /**
+   * Paths kept out of the sandbox explorer. Decluttering only, not secrecy: the files stay in the filesystem. Added to
+   * the sandbox's own defaults; a leading `!` opts back in to one.
+   */
+  hidden?: PathPattern[]
+  /**
+   * Paths whose changed contents make the sandbox reinstall dependencies and restart. Added to the sandbox's own
+   * default (`package.json`); a leading `!` removes one. Fires only on a content change of a file that exists before
+   * and after, never on create, remove or an identical write.
+   */
+  reinstall?: PathPattern[]
+  /**
+   * The package manager the sandbox installs and starts with. When absent, the host's setting is left as it is.
+   * Applied before the first install and restored when the component goes away.
+   */
+  packageManager?: PackageManager
 }
 
 /**

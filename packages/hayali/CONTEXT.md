@@ -47,7 +47,7 @@ The single Markdown source of one lesson, compiled by `parseLesson` to a `Lesson
 _Avoid_: Lesson document, lesson script
 
 **Lesson Block**:
-The optional `krgz-lesson` fence before the first chapter heading, holding lesson-wide config (today only `immutable`).
+The optional `krgz-lesson` fence before the first chapter heading, holding lesson-wide config (`immutable`, `hidden`, `reinstall`, `packageManager`).
 _Avoid_: Frontmatter, header
 
 **Step Block**:
@@ -126,6 +126,14 @@ _Avoid_: Deletions
 **Lock**:
 A per-step, UI-only restriction making a file read-only for that step. Orthogonal to immutability: a locked resettable file still resets.
 _Avoid_: Readonly (as a lesson-author term), freeze
+
+**Hidden File**:
+A file kept out of the sandbox explorer by a lesson-wide `hidden` pattern. Decluttering only, not secrecy: the file stays in the filesystem, so a terminal or an `open` directive still reaches it. Lesson-wide; a step cannot hide or reveal files.
+_Avoid_: Secret file, private file, invisible file
+
+**Reinstall File**:
+A file matched by a lesson-wide `reinstall` pattern: changing its contents makes the sandbox reinstall dependencies and restart. Fires only when a file present in both the old and target trees has different contents, whether the learner or a step changed it; never on create, remove or an identical write.
+_Avoid_: Watched file, trigger file
 
 **Dirty**:
 The state where the learner has edited a resettable file since the last reset or step entry; the component's own writes never count.

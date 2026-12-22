@@ -24,6 +24,10 @@ vi.mock('@karagoz/sandbox', async (importOriginal) => {
     mount: vi.fn(async () => {}),
     watch: vi.fn(() => ({ close() {} })),
     rm: vi.fn(async () => {}),
+    // An empty disk: every file counts as changed and is written.
+    readFile: vi.fn(async () => {
+      throw new Error('ENOENT')
+    }),
   }
   const container = r<unknown>(null)
   setTimeout(

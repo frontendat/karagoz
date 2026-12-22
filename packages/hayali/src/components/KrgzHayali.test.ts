@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import { KrgzSandbox } from '@karagoz/sandbox'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -11,7 +12,13 @@ type Listener = (event: string, filename: string) => void
 const hoisted = vi.hoisted(() => ({
   listener: undefined as undefined | ((e: string, f: string) => void),
   fs: {} as Record<string, ReturnType<typeof vi.fn>>,
-  explorer: { readonly: ['*/node_modules'] } as { readonly?: string[] },
+  packageManager: 'npm' as string,
+  /** The package manager in effect at each `bootstrap()` call. */
+  bootstrapped: [] as string[],
+  explorer: { readonly: ['*/node_modules'] } as {
+    readonly?: string[]
+    hidden?: string[]
+  },
 }))
 
 vi.mock('@karagoz/sandbox', async () => {
@@ -23,12 +30,28 @@ vi.mock('@karagoz/sandbox', async () => {
       return { close: vi.fn() }
     }),
     rm: vi.fn(async () => {}),
+    // An empty disk: every file counts as changed and is written.
+    readFile: vi.fn(async () => {
+      throw new Error('ENOENT')
+    }),
   }
   const container = r({ fs: hoisted.fs, mount: hoisted.fs.mount })
   return {
     useSandbox: () => ({
       container,
-      bootstrap: vi.fn(async () => {}),
+      bootstrap: vi.fn(async () => {
+        hoisted.bootstrapped.push(hoisted.packageManager)
+      }),
+      options: {
+        process: {
+          get packageManager() {
+            return hoisted.packageManager
+          },
+        },
+      },
+      setPackageManager: (pm: string) => {
+        hoisted.packageManager = pm
+      },
       editorTabs: {
         tabs: r([]),
         open: vi.fn(),
@@ -52,12 +75,19 @@ vi.mock('@karagoz/sandbox', async () => {
       ) => (hoisted.explorer = setter(hoisted.explorer)),
     }),
     KrgzSandbox: dc({
-      props: ['booting', 'multiPanelFrom'],
-      setup: (props: { multiPanelFrom?: string }) => () =>
-        h('div', {
-          'data-testid': 'sandbox',
-          'data-multi-panel-from': props.multiPanelFrom,
-        }),
+      props: {
+        booting: Boolean,
+        multiPanelFrom: String,
+        // Declared a boolean like the real component, so a bare attribute is `true`.
+        hideSolveButton: Boolean,
+      },
+      setup:
+        (props: { multiPanelFrom?: string; hideSolveButton?: boolean }) => () =>
+          h('div', {
+            'data-testid': 'sandbox',
+            'data-multi-panel-from': props.multiPanelFrom,
+            'data-hide-solve': String(!!props.hideSolveButton),
+          }),
     }),
   }
 })
@@ -256,6 +286,78 @@ describe('KrgzHayali', () => {
         .find('[data-testid="sandbox"]')
         .attributes('data-multi-panel-from'),
     ).toBe('3xl')
+  })
+
+  it('hides the lesson hidden patterns in the explorer after the sandbox defaults, and drops them on unmount', async () => {
+    hoisted.explorer = { readonly: [], hidden: ['./node_modules/*'] }
+    const withHidden = mount(KrgzHayali, {
+      props: { lesson: { ...lesson, hidden: ['vite.config.js'] } },
+      global: { plugins: [i18n] },
+    })
+    await flushPromises()
+    expect(hoisted.explorer.hidden).toEqual([
+      './node_modules/*',
+      '**/vite.config.js',
+    ])
+
+    withHidden.unmount()
+    expect(hoisted.explorer.hidden).toEqual(['./node_modules/*'])
+    hoisted.explorer = { readonly: ['*/node_modules'] }
+  })
+
+  it('hides the solve button of the default sandbox: a lesson has nothing to solve', () => {
+    expect(
+      wrapper.find('[data-testid="sandbox"]').attributes('data-hide-solve'),
+    ).toBe('true')
+  })
+
+  it('leaves a sandbox supplied through the slot alone', async () => {
+    const custom = mount(
+      defineComponent({
+        components: { KrgzHayali, KrgzSandbox },
+        setup: () => ({
+          lesson,
+          position: ref<Position>({ chapterId: 'c1', stepId: 's1' }),
+        }),
+        template: `<KrgzHayali :lesson="lesson" v-model:position="position">
+            <template #sandbox><KrgzSandbox /></template>
+          </KrgzHayali>`,
+      }),
+      { global: { plugins: [i18n] } },
+    )
+    await flushPromises()
+    expect(
+      custom.find('[data-testid="sandbox"]').attributes('data-hide-solve'),
+    ).toBe('false')
+    custom.unmount()
+  })
+
+  it('applies the lesson package manager before the first bootstrap and restores the host setting on unmount', async () => {
+    hoisted.packageManager = 'yarn'
+    hoisted.bootstrapped = []
+    const withPm = mount(KrgzHayali, {
+      props: { lesson: { ...lesson, packageManager: 'pnpm' } },
+      global: { plugins: [i18n] },
+    })
+    await flushPromises()
+    expect(hoisted.bootstrapped).toEqual(['pnpm'])
+
+    withPm.unmount()
+    expect(hoisted.packageManager).toBe('yarn')
+    hoisted.packageManager = 'npm'
+  })
+
+  it('leaves the host package manager alone when the lesson declares none', async () => {
+    hoisted.packageManager = 'yarn'
+    hoisted.bootstrapped = []
+    const without = mount(KrgzHayali, {
+      props: { lesson },
+      global: { plugins: [i18n] },
+    })
+    await flushPromises()
+    expect(hoisted.bootstrapped).toEqual(['yarn'])
+    without.unmount()
+    hoisted.packageManager = 'npm'
   })
 
   it('exposes ready and multiPanelFrom on the sandbox slot', async () => {

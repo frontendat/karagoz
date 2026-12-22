@@ -8,6 +8,7 @@ import {
   LESSON_BLOCK,
   STEP_BLOCK,
   parseYamlBlock,
+  type LessonBlock,
   readLessonBlock,
   readStepBlock,
   type BlockIssue,
@@ -207,7 +208,7 @@ const compile = (
   }
   let lessonBlockSeen = false
   const stepBlockSeen = new Set<Step>()
-  let lessonConfig: Pick<Lesson, 'immutable'> = {}
+  let lessonConfig: LessonBlock = {}
 
   const readBlock = (
     token: Token,

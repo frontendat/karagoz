@@ -12,6 +12,8 @@ export interface LessonFs {
     listener: (event: string, filename: string | Uint8Array | null) => void,
   ): { close(): void }
   mount(tree: AdjustmentsTree): Promise<unknown>
+  /** Rejects when the file does not exist. */
+  readFile(path: string, encoding: 'utf-8'): Promise<string>
   rm(
     path: string,
     options?: { recursive?: boolean; force?: boolean },
@@ -107,6 +109,22 @@ export const useLessonReset = (options: {
       }
   }
 
+  /**
+   * The subset of a tier-B tree that is not already on disk with the same contents. A write of identical contents
+   * still makes the sandbox report a change (which would reinstall for a `reinstall` file), so it is skipped. The
+   * disk is the baseline, not what was last written: a learner's edit must still be restored. A file that is missing
+   * or cannot be read is written.
+   */
+  const changedOnDisk = async (tree: FlatTree): Promise<FlatTree> => {
+    const entries = [...tree]
+    const onDisk = await Promise.all(
+      entries.map(([path]) =>
+        fs.readFile(path, 'utf-8').catch(() => undefined),
+      ),
+    )
+    return new Map(entries.filter(([, contents], i) => onDisk[i] !== contents))
+  }
+
   const listener = (_event: string, filename: string | Uint8Array | null) => {
     if (typeof filename !== 'string') return
     const path = normalize(filename)
@@ -126,7 +144,7 @@ export const useLessonReset = (options: {
   const boot = async (position: Position) => {
     startWatching()
     const step = findStep(lesson(), position)
-    const tierB = tierBTree(step)
+    const tierB = await changedOnDisk(tierBTree(step))
     const tierA: FlatTree = new Map(
       [...flatten(lesson().files)].filter(([p]) => tierOf(p) === 'A'),
     )
@@ -144,18 +162,24 @@ export const useLessonReset = (options: {
    * step's tree, and clear the dirty flag.
    */
   const reset = async (from: Position, to: Position) => {
-    const target = tierBTree(findStep(lesson(), to))
+    const wanted = tierBTree(findStep(lesson(), to))
     const stale = new Set([
       ...tierBTree(findStep(lesson(), from)).keys(),
       ...userPaths,
     ])
-    for (const path of target.keys()) stale.delete(path)
+    for (const path of wanted.keys()) stale.delete(path)
 
+    // Wanted paths are never stale, so reading them before the removals below sees the true baseline.
+    const target = await changedOnDisk(wanted)
+    // A stale directory is removed recursively, taking along any unchanged wanted file below it; write those again.
+    for (const [path, contents] of wanted)
+      if (!target.has(path) && [...stale].some((s) => path.startsWith(`${s}/`)))
+        target.set(path, contents)
     expect(stale, target.keys())
 
     for (const path of stale)
       await fs.rm(path, { recursive: true, force: true })
-    await fs.mount(nest(target))
+    if (target.size > 0) await fs.mount(nest(target))
 
     userPaths.clear()
     current.value = { ...to }
