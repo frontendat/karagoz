@@ -277,6 +277,7 @@ const toolbarProps = computed(() => ({
                 <KrgzSandbox
                   :booting="!ready"
                   :multi-panel-from="multiPanelFrom"
+                  hide-solve-button
                 />
               </slot>
             </template>

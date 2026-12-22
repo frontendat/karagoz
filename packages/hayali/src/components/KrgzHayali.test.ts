@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import { KrgzSandbox } from '@karagoz/sandbox'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -59,12 +60,19 @@ vi.mock('@karagoz/sandbox', async () => {
       ) => (hoisted.explorer = setter(hoisted.explorer)),
     }),
     KrgzSandbox: dc({
-      props: ['booting', 'multiPanelFrom'],
-      setup: (props: { multiPanelFrom?: string }) => () =>
-        h('div', {
-          'data-testid': 'sandbox',
-          'data-multi-panel-from': props.multiPanelFrom,
-        }),
+      props: {
+        booting: Boolean,
+        multiPanelFrom: String,
+        // Declared a boolean like the real component, so a bare attribute is `true`.
+        hideSolveButton: Boolean,
+      },
+      setup:
+        (props: { multiPanelFrom?: string; hideSolveButton?: boolean }) => () =>
+          h('div', {
+            'data-testid': 'sandbox',
+            'data-multi-panel-from': props.multiPanelFrom,
+            'data-hide-solve': String(!!props.hideSolveButton),
+          }),
     }),
   }
 })
@@ -280,6 +288,33 @@ describe('KrgzHayali', () => {
     withHidden.unmount()
     expect(hoisted.explorer.hidden).toEqual(['./node_modules/*'])
     hoisted.explorer = { readonly: ['*/node_modules'] }
+  })
+
+  it('hides the solve button of the default sandbox: a lesson has nothing to solve', () => {
+    expect(
+      wrapper.find('[data-testid="sandbox"]').attributes('data-hide-solve'),
+    ).toBe('true')
+  })
+
+  it('leaves a sandbox supplied through the slot alone', async () => {
+    const custom = mount(
+      defineComponent({
+        components: { KrgzHayali, KrgzSandbox },
+        setup: () => ({
+          lesson,
+          position: ref<Position>({ chapterId: 'c1', stepId: 's1' }),
+        }),
+        template: `<KrgzHayali :lesson="lesson" v-model:position="position">
+            <template #sandbox><KrgzSandbox /></template>
+          </KrgzHayali>`,
+      }),
+      { global: { plugins: [i18n] } },
+    )
+    await flushPromises()
+    expect(
+      custom.find('[data-testid="sandbox"]').attributes('data-hide-solve'),
+    ).toBe('false')
+    custom.unmount()
   })
 
   it('exposes ready and multiPanelFrom on the sandbox slot', async () => {
