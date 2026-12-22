@@ -1,5 +1,11 @@
 # @karagoz/shared
 
+## 1.2.0
+
+### Minor Changes
+
+- Add lesson-wide hidden, reinstall and packageManager to Hayali lessons, skip no-op writes on step reset, and hide the solve button and remove the redundant
+
 ## 1.1.1
 
 ### Patch Changes
