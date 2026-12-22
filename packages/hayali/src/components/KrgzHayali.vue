@@ -126,6 +126,7 @@ const reset = useLessonReset({
   fs: {
     watch: (...args) => container.value!.fs.watch(...args),
     mount: (tree) => container.value!.mount(tree),
+    readFile: (path, encoding) => container.value!.fs.readFile(path, encoding),
     rm: (path, options) => container.value!.fs.rm(path, options),
   },
   lesson: () => props.lesson,

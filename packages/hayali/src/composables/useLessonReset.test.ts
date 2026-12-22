@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-import type { Lesson, Position } from '../types'
+import { flatten } from '../lesson'
+import type { AdjustmentsTree, Lesson, Position } from '../types'
 import { useLessonReset, type LessonFs } from './useLessonReset'
 
 const file = (contents: string) => ({ file: { contents } })
@@ -40,17 +41,29 @@ const s2: Position = { chapterId: 'c', stepId: 's2' }
 
 type Listener = (event: string, filename: string | Uint8Array | null) => void
 
+/** A fake container fs backed by a map, so tests can see what is on disk. */
 const mockFs = () => {
   let listener: Listener | undefined
+  const disk = new Map<string, string>()
   const fs = {
     watch: vi.fn((_path: string, _opts: unknown, l: Listener) => {
       listener = l
       return { close: vi.fn() }
     }),
-    mount: vi.fn(async () => {}),
-    rm: vi.fn(async () => {}),
+    mount: vi.fn(async (tree: AdjustmentsTree) => {
+      for (const [path, contents] of flatten(tree)) disk.set(path, contents)
+    }),
+    rm: vi.fn(async (path: string) => {
+      for (const key of [...disk.keys()])
+        if (key === path || key.startsWith(`${path}/`)) disk.delete(key)
+    }),
+    readFile: vi.fn(async (path: string) => {
+      const contents = disk.get(path)
+      if (contents === undefined) throw new Error(`ENOENT: ${path}`)
+      return contents
+    }),
   } satisfies LessonFs
-  return { fs, emit: (name: string) => listener?.('change', name) }
+  return { fs, disk, emit: (name: string) => listener?.('change', name) }
 }
 
 const setup = () => {
@@ -139,6 +152,123 @@ describe('useLessonReset', () => {
     emit('src/util.js')
     emit('index.js')
     expect(dirty.value).toBe(false)
+  })
+
+  describe('write-skip', () => {
+    const mountedPaths = (m: ReturnType<typeof setup>) =>
+      m.fs.mount.mock.calls.flatMap((c) => [
+        ...flatten(c[0] as AdjustmentsTree).keys(),
+      ])
+
+    it('writes nothing when every tier-B file already matches the disk', async () => {
+      const m = setup()
+      await m.bootSettled(s1)
+      m.fs.mount.mockClear()
+      m.fs.rm.mockClear()
+
+      await m.reset(s1, s1)
+
+      expect(m.fs.mount).not.toHaveBeenCalled()
+      expect(m.fs.rm).not.toHaveBeenCalled()
+      expect(m.dirty.value).toBe(false)
+    })
+
+    it('writes only the files whose contents differ', async () => {
+      const m = setup()
+      await m.bootSettled(s1)
+      m.fs.mount.mockClear()
+
+      await m.reset(s1, s2)
+
+      expect(mountedPaths(m)).toEqual(['index.js'])
+    })
+
+    it('skips boot writes for tier-B files already identical on disk', async () => {
+      const m = setup()
+      m.disk.set('index.js', 'base')
+      m.disk.set('src/util.js', 'different')
+
+      await m.boot(s1)
+
+      const paths = mountedPaths(m)
+      expect(paths).not.toContain('index.js')
+      expect(paths).toContain('src/util.js')
+      expect(paths).toContain('extra.js')
+      expect(paths).toContain('package.json')
+    })
+
+    it('still restores a learner-edited file when the target equals the baseline', async () => {
+      const m = setup()
+      await m.bootSettled(s1)
+      m.disk.set('index.js', 'edited by the learner')
+      m.emit('index.js')
+      expect(m.dirty.value).toBe(true)
+      m.fs.mount.mockClear()
+
+      await m.reset(s1, s1)
+
+      expect(mountedPaths(m)).toEqual(['index.js'])
+      expect(m.disk.get('index.js')).toBe('base')
+      expect(m.dirty.value).toBe(false)
+    })
+
+    it('does not leave an unwritten path expecting an echo that never comes', async () => {
+      const m = setup()
+      await m.bootSettled(s1)
+
+      await m.reset(s1, s1)
+      // nothing was written, so this event is a genuine learner edit
+      m.emit('index.js')
+
+      expect(m.dirty.value).toBe(true)
+    })
+
+    it('still writes an unchanged wanted file that sits under a stale directory removed recursively', async () => {
+      const nested: Lesson = {
+        files: { 'keep.js': file('k') },
+        chapters: [
+          {
+            id: 'c',
+            title: 'C',
+            steps: [
+              { id: 'a', title: 'A', body: '' },
+              {
+                id: 'b',
+                title: 'B',
+                body: '',
+                adjustments: { lib: { directory: { 'a.js': file('wanted') } } },
+              },
+            ],
+          },
+        ],
+      }
+      const m = mockFs()
+      const api = useLessonReset({ fs: m.fs, lesson: nested })
+      await api.boot({ chapterId: 'c', stepId: 'a' })
+      m.emit('keep.js')
+      // The learner made `lib/` and a file in it that happens to equal what the next step defines.
+      m.disk.set('lib/a.js', 'wanted')
+      m.emit('lib')
+      m.emit('lib/a.js')
+
+      await api.reset(
+        { chapterId: 'c', stepId: 'a' },
+        { chapterId: 'c', stepId: 'b' },
+      )
+
+      expect(m.disk.get('lib/a.js')).toBe('wanted')
+    })
+
+    it('treats a file that cannot be read as needing a write', async () => {
+      const m = setup()
+      await m.bootSettled(s1)
+      m.fs.readFile.mockRejectedValueOnce(new Error('EIO'))
+      m.fs.mount.mockClear()
+
+      await m.reset(s1, s1)
+
+      expect(mountedPaths(m)).toHaveLength(1)
+    })
   })
 
   it('navigate cancel leaves everything untouched', async () => {

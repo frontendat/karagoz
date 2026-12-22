@@ -23,6 +23,10 @@ vi.mock('@karagoz/sandbox', async () => {
       return { close: vi.fn() }
     }),
     rm: vi.fn(async () => {}),
+    // An empty disk: every file counts as changed and is written.
+    readFile: vi.fn(async () => {
+      throw new Error('ENOENT')
+    }),
   }
   const container = r({ fs: hoisted.fs, mount: hoisted.fs.mount })
   return {
