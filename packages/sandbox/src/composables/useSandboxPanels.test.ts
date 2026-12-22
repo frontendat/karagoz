@@ -167,37 +167,4 @@ describe('useSandboxPanels', () => {
       expect(shownPanels.value).toEqual(['processes', 'code'])
     })
   })
-
-  describe('toggleDrawer', () => {
-    it('does nothing when no drawer panel was ever shown', () => {
-      const { toggleDrawer, shownPanels } = setup()
-
-      toggleDrawer()
-
-      expect(shownPanels.value).toEqual(['code', 'result'])
-    })
-
-    it('collapses a shown drawer and reopens the same panel', () => {
-      const { toggleDrawer, shownPanels } = setup({
-        shown: ['code', 'processes'],
-      })
-
-      toggleDrawer()
-      expect(shownPanels.value).toEqual(['code'])
-
-      toggleDrawer()
-      expect(shownPanels.value).toEqual(['code', 'processes'])
-    })
-
-    it('reopens the drawer panel that was shown last', () => {
-      const { togglePanel, toggleDrawer, shownPanels } = setup()
-      togglePanel('terminal')
-      togglePanel('processes')
-
-      toggleDrawer()
-      toggleDrawer()
-
-      expect(shownPanels.value).toEqual(['code', 'result', 'processes'])
-    })
-  })
 })

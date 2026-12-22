@@ -12,7 +12,6 @@ import {
   Lightbulb,
   Maximize,
   Minimize,
-  Minus,
   MoonStar,
   Sun,
   TerminalSquare,
@@ -31,7 +30,7 @@ import { toPanelRecord } from '../utils/toPanelRecord.ts'
  *
  * Renders the main toolbar (Code/Result toggles + Solve/Fullscreen/Theme buttons) above the
  * default slot (main panels content), and, whenever a Processes/Terminal panel is available, the
- * drawer toolbar (Processes/Terminal toggles + close icon) above the `drawer` slot (drawer
+ * drawer toolbar (Processes/Terminal toggles) above the `drawer` slot (drawer
  * content, only rendered while a drawer panel is shown).
  */
 defineOptions({})
@@ -60,10 +59,6 @@ const props = defineProps<{
 }>()
 
 defineEmits<{
-  /**
-   * Emitted when the drawer toolbar's close/open icon is clicked.
-   */
-  (e: 'toggleDrawer'): void
   /**
    * Emitted when the solve button is clicked.
    */
@@ -214,7 +209,7 @@ watch(drawerPanel, (panel) => {
           :min-size="Math.max(20, drawerCollapsedSize + 10)"
         >
           <div class="flex flex-col h-full">
-            <!-- Drawer toolbar: Processes/Terminal toggles + close icon -->
+            <!-- Drawer toolbar: Processes/Terminal toggles -->
             <div
               ref="drawerToolbarEl"
               class="border-t flex gap-2 items-center justify-between p-2"
@@ -245,19 +240,6 @@ watch(drawerPanel, (panel) => {
                   <TerminalSquare class="size-4" />
                 </KrgzPanelToggle>
               </div>
-              <KrgzPanelToggle
-                as-button
-                :label="
-                  isDrawerShown
-                    ? t('krgz.sandbox.general.close')
-                    : t('krgz.sandbox.general.open')
-                "
-                :tooltip-content-portal-disabled="fullscreen.isFullscreen.value"
-                variant="tab"
-                @press="$emit('toggleDrawer')"
-              >
-                <Minus class="size-4" />
-              </KrgzPanelToggle>
             </div>
 
             <!-- Drawer: `drawer` slot content (Processes or Terminal) -->
