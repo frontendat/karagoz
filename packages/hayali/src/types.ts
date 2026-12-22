@@ -60,6 +60,12 @@ export interface Lesson {
    * the sandbox's own defaults; a leading `!` opts back in to one.
    */
   hidden?: PathPattern[]
+  /**
+   * Paths whose changed contents make the sandbox reinstall dependencies and restart. Added to the sandbox's own
+   * default (`package.json`); a leading `!` removes one. Fires only on a content change of a file that exists before
+   * and after, never on create, remove or an identical write.
+   */
+  reinstall?: PathPattern[]
 }
 
 /**

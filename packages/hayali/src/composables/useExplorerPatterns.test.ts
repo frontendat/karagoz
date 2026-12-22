@@ -58,7 +58,11 @@ const setup = (initial: Position, lessonOverride: Lesson = lesson) => {
     ignore({ allowRelativePaths: true })
       .add(explorer.value.hidden ?? [])
       .ignores(path)
-  return { explorer, position, locks, readonly, hidden, scope }
+  const reinstall = (path: string) =>
+    ignore({ allowRelativePaths: true })
+      .add(explorer.value.reinstall ?? [])
+      .ignores(path)
+  return { explorer, position, locks, readonly, hidden, reinstall, scope }
 }
 
 describe('toSandboxPattern', () => {
@@ -69,6 +73,10 @@ describe('toSandboxPattern', () => {
     ['/public/a.css', './public/a.css'],
     ['./src/**', './src/**'],
     ['!keep.js', '!**/keep.js'],
+    // A leading slash or `./` anchors even a top-level file to the project root.
+    ['/server.js', './server.js'],
+    ['./server.js', './server.js'],
+    ['!/server.js', '!./server.js'],
   ])('%s → %s', (input, output) => {
     expect(toSandboxPattern(input)).toBe(output)
   })
@@ -211,6 +219,81 @@ describe('useExplorerPatterns', () => {
         './node_modules/*',
         'host-secret.txt',
       ])
+    })
+  })
+
+  describe('reinstall', () => {
+    const withReinstall = (reinstall: string[]): Lesson => ({
+      ...lesson,
+      reinstall,
+    })
+    const s1: Position = { chapterId: 'c1', stepId: 's1' }
+
+    it('adds lesson patterns to the sandbox default, at any depth', () => {
+      const { reinstall, explorer } = setup(s1, withReinstall(['.env']))
+      expect(reinstall('./package.json')).toBe(true)
+      expect(reinstall('./.env')).toBe(true)
+      expect(reinstall('./app/.env')).toBe(true)
+      expect(reinstall('./index.js')).toBe(false)
+      expect(explorer.value.reinstall?.[0]).toBe('./package.json')
+    })
+
+    it('anchors a leading-slash pattern to the project root', () => {
+      const { reinstall } = setup(s1, withReinstall(['/vite.config.js']))
+      expect(reinstall('./vite.config.js')).toBe(true)
+      expect(reinstall('./app/vite.config.js')).toBe(false)
+    })
+
+    it('lets a negation remove the default', () => {
+      const { reinstall } = setup(s1, withReinstall(['!/package.json']))
+      expect(reinstall('./package.json')).toBe(false)
+    })
+
+    it('is the same on every step, and touches neither hidden nor readonly', async () => {
+      const { reinstall, explorer, position } = setup(
+        s1,
+        withReinstall(['.env']),
+      )
+      position.value = { chapterId: 'c1', stepId: 's2' }
+      await nextTick()
+      expect(reinstall('./.env')).toBe(true)
+      expect(explorer.value.hidden).toEqual(['./node_modules/*'])
+    })
+
+    it('removes its patterns on dispose, keeping the sandbox default', () => {
+      const { explorer, scope } = setup(s1, withReinstall(['.env']))
+      scope.stop()
+      expect(explorer.value.reinstall).toEqual(['./package.json'])
+    })
+  })
+  describe('patterns the sandbox already has', () => {
+    const s1: Position = { chapterId: 'c1', stepId: 's1' }
+    const sameAsDefault: Lesson = { ...lesson, hidden: ['node_modules/*'] }
+
+    it('does not duplicate a default and keeps it when the component goes away', () => {
+      const { explorer, scope } = setup(s1, sameAsDefault)
+      expect(explorer.value.hidden).toEqual(['./node_modules/*'])
+      scope.stop()
+      expect(explorer.value.hidden).toEqual(['./node_modules/*'])
+    })
+
+    it('keeps the default when the lesson swaps to other patterns', async () => {
+      const current = ref<Lesson>(sameAsDefault)
+      const explorer = ref<SandboxOptions['explorer']>({
+        hidden: ['./node_modules/*'],
+      })
+      effectScope().run(() =>
+        useExplorerPatterns({
+          lesson: () => current.value,
+          position: ref(s1),
+          setOption: (_k, setter) => {
+            explorer.value = setter(explorer.value)
+          },
+        }),
+      )
+      current.value = { ...lesson, hidden: ['b.js'] }
+      await nextTick()
+      expect(explorer.value.hidden).toEqual(['./node_modules/*', '**/b.js'])
     })
   })
 })

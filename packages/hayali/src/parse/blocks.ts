@@ -130,9 +130,9 @@ const checkKeys = (
 }
 
 /** The lesson-wide settings of a `krgz-lesson` block: the `Lesson` fields that are not chapters or files. */
-export type LessonBlock = Pick<Lesson, 'immutable' | 'hidden'>
+export type LessonBlock = Pick<Lesson, 'immutable' | 'hidden' | 'reinstall'>
 
-const LESSON_PATTERN_KEYS = ['immutable', 'hidden'] as const
+const LESSON_PATTERN_KEYS = ['immutable', 'hidden', 'reinstall'] as const
 
 export const readLessonBlock = (
   data: Record<string, unknown>,

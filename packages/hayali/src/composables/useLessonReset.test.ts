@@ -223,6 +223,56 @@ describe('useLessonReset', () => {
       expect(m.dirty.value).toBe(true)
     })
 
+    describe('a resettable package.json', () => {
+      const pkg = (contents: string) => ({ 'package.json': file(contents) })
+      const deps: Lesson = {
+        files: pkg('{}'),
+        chapters: [
+          {
+            id: 'c',
+            title: 'C',
+            steps: [
+              { id: 'a', title: 'A', body: '' },
+              { id: 'b', title: 'B', body: '', adjustments: pkg('{"x":1}') },
+              { id: 'c', title: 'C', body: '' },
+            ],
+          },
+        ],
+      }
+      const at = (stepId: string): Position => ({ chapterId: 'c', stepId })
+      const setupDeps = async () => {
+        const m = mockFs()
+        const api = useLessonReset({ fs: m.fs, lesson: deps })
+        await api.boot(at('a'))
+        m.emit('package.json')
+        m.fs.mount.mockClear()
+        return { ...m, ...api }
+      }
+
+      it('is written when a step changes it, so a reinstall pattern fires', async () => {
+        const m = await setupDeps()
+        await m.reset(at('a'), at('b'))
+        expect(m.disk.get('package.json')).toBe('{"x":1}')
+        expect(m.fs.mount).toHaveBeenCalledTimes(1)
+      })
+
+      it('is written again when going back restores the old contents', async () => {
+        const m = await setupDeps()
+        await m.reset(at('a'), at('b'))
+        m.emit('package.json')
+        m.fs.mount.mockClear()
+        await m.reset(at('b'), at('a'))
+        expect(m.disk.get('package.json')).toBe('{}')
+        expect(m.fs.mount).toHaveBeenCalledTimes(1)
+      })
+
+      it('is not written between steps that leave it unchanged', async () => {
+        const m = await setupDeps()
+        await m.reset(at('a'), at('a'))
+        expect(m.fs.mount).not.toHaveBeenCalled()
+      })
+    })
+
     it('still writes an unchanged wanted file that sits under a stale directory removed recursively', async () => {
       const nested: Lesson = {
         files: { 'keep.js': file('k') },

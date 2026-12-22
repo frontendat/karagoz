@@ -47,6 +47,26 @@ describe('krgz-lesson block', () => {
     },
   )
 
+  it('sets the reinstall patterns', () => {
+    const { lesson, issues } = parseLesson(
+      '```yaml krgz-lesson\nreinstall:\n  - package.json\n  - .env\n```\n\n# A {#a}\n## One {#one}\n',
+    )
+    expect(issues).toEqual([])
+    expect(lesson.reinstall).toEqual(['package.json', '.env'])
+  })
+
+  it.each(['reinstall: package.json', 'reinstall: [1]', 'reinstall: {a: b}'])(
+    'rejects %s as not a list of paths',
+    (line) => {
+      const { lesson, issues } = parseLesson(
+        `\`\`\`yaml krgz-lesson\n${line}\n\`\`\`\n# A {#a}\n## One {#one}\n`,
+      )
+      expect(issues.map((i) => i.rule)).toEqual(['invalid-value'])
+      expect(issues[0].message).toContain('reinstall')
+      expect(lesson.reinstall).toBeUndefined()
+    },
+  )
+
   it('accepts an empty block', () => {
     const { lesson, issues } = parseLesson(
       '```yaml krgz-lesson\n```\n# A {#a}\n## One {#one}\n',
@@ -54,6 +74,7 @@ describe('krgz-lesson block', () => {
     expect(issues).toEqual([])
     expect(lesson.immutable).toBeUndefined()
     expect(lesson.hidden).toBeUndefined()
+    expect(lesson.reinstall).toBeUndefined()
   })
 })
 
