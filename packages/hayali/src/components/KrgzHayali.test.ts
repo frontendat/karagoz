@@ -11,7 +11,10 @@ type Listener = (event: string, filename: string) => void
 const hoisted = vi.hoisted(() => ({
   listener: undefined as undefined | ((e: string, f: string) => void),
   fs: {} as Record<string, ReturnType<typeof vi.fn>>,
-  explorer: { readonly: ['*/node_modules'] } as { readonly?: string[] },
+  explorer: { readonly: ['*/node_modules'] } as {
+    readonly?: string[]
+    hidden?: string[]
+  },
 }))
 
 vi.mock('@karagoz/sandbox', async () => {
@@ -260,6 +263,23 @@ describe('KrgzHayali', () => {
         .find('[data-testid="sandbox"]')
         .attributes('data-multi-panel-from'),
     ).toBe('3xl')
+  })
+
+  it('hides the lesson hidden patterns in the explorer after the sandbox defaults, and drops them on unmount', async () => {
+    hoisted.explorer = { readonly: [], hidden: ['./node_modules/*'] }
+    const withHidden = mount(KrgzHayali, {
+      props: { lesson: { ...lesson, hidden: ['vite.config.js'] } },
+      global: { plugins: [i18n] },
+    })
+    await flushPromises()
+    expect(hoisted.explorer.hidden).toEqual([
+      './node_modules/*',
+      '**/vite.config.js',
+    ])
+
+    withHidden.unmount()
+    expect(hoisted.explorer.hidden).toEqual(['./node_modules/*'])
+    hoisted.explorer = { readonly: ['*/node_modules'] }
   })
 
   it('exposes ready and multiPanelFrom on the sandbox slot', async () => {

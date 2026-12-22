@@ -129,16 +129,22 @@ const checkKeys = (
       )
 }
 
+/** The lesson-wide settings of a `krgz-lesson` block: the `Lesson` fields that are not chapters or files. */
+export type LessonBlock = Pick<Lesson, 'immutable' | 'hidden'>
+
+const LESSON_PATTERN_KEYS = ['immutable', 'hidden'] as const
+
 export const readLessonBlock = (
   data: Record<string, unknown>,
   report: NoteBlockIssue,
-): Pick<Lesson, 'immutable'> => {
-  checkKeys(data, ['immutable'], '', report)
-  const out: Pick<Lesson, 'immutable'> = {}
-  if ('immutable' in data) {
-    if (isStrings(data.immutable)) out.immutable = data.immutable
-    else
-      report('invalid-value', 'immutable', 'immutable must be a list of paths.')
+): LessonBlock => {
+  checkKeys(data, [...LESSON_PATTERN_KEYS], '', report)
+  const out: LessonBlock = {}
+  for (const key of LESSON_PATTERN_KEYS) {
+    if (!(key in data)) continue
+    const value = data[key]
+    if (isStrings(value)) out[key] = value
+    else report('invalid-value', key, `${key} must be a list of paths.`)
   }
   return out
 }

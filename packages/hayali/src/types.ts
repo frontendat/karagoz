@@ -55,6 +55,11 @@ export interface Lesson {
   files?: AdjustmentsTree
   /** Paths mounted once and never reset. */
   immutable?: PathPattern[]
+  /**
+   * Paths kept out of the sandbox explorer. Decluttering only, not secrecy: the files stay in the filesystem. Added to
+   * the sandbox's own defaults; a leading `!` opts back in to one.
+   */
+  hidden?: PathPattern[]
 }
 
 /**

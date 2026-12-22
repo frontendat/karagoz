@@ -38,7 +38,7 @@ import {
 } from '../composables/useLessonPosition'
 import { useLessonReset } from '../composables/useLessonReset'
 import { useStepEntry } from '../composables/useStepEntry'
-import { useStepLocks } from '../composables/useStepLocks'
+import { useExplorerPatterns } from '../composables/useExplorerPatterns'
 import type { FullLayoutFrom } from '../layout/breakpoints'
 import type { Lesson, Position } from '../types'
 import LessonToolbar from './LessonToolbar.vue'
@@ -146,7 +146,7 @@ watch(
 )
 onBeforeUnmount(reset.dispose)
 
-const locks = useStepLocks({
+const { locks } = useExplorerPatterns({
   lesson: () => props.lesson,
   position,
   setOption,

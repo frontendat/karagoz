@@ -47,6 +47,20 @@ describe('validateLesson', () => {
     expect(validateLesson(v1)).toEqual([])
   })
 
+  it('accepts opening and highlighting a hidden file: hidden only declutters the explorer', () => {
+    const lesson: Lesson = {
+      ...lessonOf({
+        editor: {
+          open: ['index.js'],
+          highlight: [{ path: 'index.js', lines: 2 }],
+        },
+      }),
+      hidden: ['index.js', 'src/**'],
+    }
+
+    expect(validateLesson(lesson)).toEqual([])
+  })
+
   it('accepts valid directives, normalizing paths and counting adjustments', () => {
     const step: Partial<Step> = {
       adjustments: { 'new.js': file('x\ny') },
