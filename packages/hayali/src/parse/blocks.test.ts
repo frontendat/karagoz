@@ -67,6 +67,27 @@ describe('krgz-lesson block', () => {
     },
   )
 
+  it.each(['npm', 'pnpm', 'yarn'])('sets the %s package manager', (pm) => {
+    const { lesson, issues } = parseLesson(
+      `\`\`\`yaml krgz-lesson\npackageManager: ${pm}\n\`\`\`\n# A {#a}\n## One {#one}\n`,
+    )
+    expect(issues).toEqual([])
+    expect(lesson.packageManager).toBe(pm)
+  })
+
+  it.each([
+    'packageManager: bun',
+    'packageManager: [npm]',
+    'packageManager: 1',
+  ])('rejects %s', (line) => {
+    const { lesson, issues } = parseLesson(
+      `\`\`\`yaml krgz-lesson\n${line}\n\`\`\`\n# A {#a}\n## One {#one}\n`,
+    )
+    expect(issues.map((i) => i.rule)).toEqual(['invalid-value'])
+    expect(issues[0].message).toContain('npm, pnpm, yarn')
+    expect(lesson.packageManager).toBeUndefined()
+  })
+
   it('accepts an empty block', () => {
     const { lesson, issues } = parseLesson(
       '```yaml krgz-lesson\n```\n# A {#a}\n## One {#one}\n',
@@ -75,6 +96,7 @@ describe('krgz-lesson block', () => {
     expect(lesson.immutable).toBeUndefined()
     expect(lesson.hidden).toBeUndefined()
     expect(lesson.reinstall).toBeUndefined()
+    expect(lesson.packageManager).toBeUndefined()
   })
 })
 

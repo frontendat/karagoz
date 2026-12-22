@@ -22,6 +22,7 @@ export type {
   EditorDirective,
   Lesson,
   LineSpec,
+  PackageManager,
   PathPattern,
   Position,
   Step,

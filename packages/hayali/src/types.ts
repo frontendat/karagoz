@@ -49,6 +49,9 @@ export interface Chapter {
   steps: Step[]
 }
 
+/** A package manager the sandbox can install and start with. */
+export type PackageManager = 'npm' | 'pnpm' | 'yarn'
+
 export interface Lesson {
   chapters: Chapter[]
   /** Base tree mounted at boot, split into immutable and resettable tiers by `immutable`. */
@@ -66,6 +69,11 @@ export interface Lesson {
    * and after, never on create, remove or an identical write.
    */
   reinstall?: PathPattern[]
+  /**
+   * The package manager the sandbox installs and starts with. When absent, the host's setting is left as it is.
+   * Applied before the first install and restored when the component goes away.
+   */
+  packageManager?: PackageManager
 }
 
 /**

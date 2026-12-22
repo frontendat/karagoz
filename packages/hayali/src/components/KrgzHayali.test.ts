@@ -12,6 +12,9 @@ type Listener = (event: string, filename: string) => void
 const hoisted = vi.hoisted(() => ({
   listener: undefined as undefined | ((e: string, f: string) => void),
   fs: {} as Record<string, ReturnType<typeof vi.fn>>,
+  packageManager: 'npm' as string,
+  /** The package manager in effect at each `bootstrap()` call. */
+  bootstrapped: [] as string[],
   explorer: { readonly: ['*/node_modules'] } as {
     readonly?: string[]
     hidden?: string[]
@@ -36,7 +39,19 @@ vi.mock('@karagoz/sandbox', async () => {
   return {
     useSandbox: () => ({
       container,
-      bootstrap: vi.fn(async () => {}),
+      bootstrap: vi.fn(async () => {
+        hoisted.bootstrapped.push(hoisted.packageManager)
+      }),
+      options: {
+        process: {
+          get packageManager() {
+            return hoisted.packageManager
+          },
+        },
+      },
+      setPackageManager: (pm: string) => {
+        hoisted.packageManager = pm
+      },
       editorTabs: {
         tabs: r([]),
         open: vi.fn(),
@@ -315,6 +330,34 @@ describe('KrgzHayali', () => {
       custom.find('[data-testid="sandbox"]').attributes('data-hide-solve'),
     ).toBe('false')
     custom.unmount()
+  })
+
+  it('applies the lesson package manager before the first bootstrap and restores the host setting on unmount', async () => {
+    hoisted.packageManager = 'yarn'
+    hoisted.bootstrapped = []
+    const withPm = mount(KrgzHayali, {
+      props: { lesson: { ...lesson, packageManager: 'pnpm' } },
+      global: { plugins: [i18n] },
+    })
+    await flushPromises()
+    expect(hoisted.bootstrapped).toEqual(['pnpm'])
+
+    withPm.unmount()
+    expect(hoisted.packageManager).toBe('yarn')
+    hoisted.packageManager = 'npm'
+  })
+
+  it('leaves the host package manager alone when the lesson declares none', async () => {
+    hoisted.packageManager = 'yarn'
+    hoisted.bootstrapped = []
+    const without = mount(KrgzHayali, {
+      props: { lesson },
+      global: { plugins: [i18n] },
+    })
+    await flushPromises()
+    expect(hoisted.bootstrapped).toEqual(['yarn'])
+    without.unmount()
+    hoisted.packageManager = 'npm'
   })
 
   it('exposes ready and multiPanelFrom on the sandbox slot', async () => {

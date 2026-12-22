@@ -39,6 +39,7 @@ import {
 import { useLessonReset } from '../composables/useLessonReset'
 import { useStepEntry } from '../composables/useStepEntry'
 import { useExplorerPatterns } from '../composables/useExplorerPatterns'
+import { usePackageManager } from '../composables/usePackageManager'
 import type { FullLayoutFrom } from '../layout/breakpoints'
 import type { Lesson, Position } from '../types'
 import LessonToolbar from './LessonToolbar.vue'
@@ -96,7 +97,14 @@ watch(
 
 const { t } = useI18n()
 const sandbox = useSandbox()
-const { container, bootstrap, setOption } = sandbox
+const { container, bootstrap, setOption, setPackageManager } = sandbox
+
+// Before the container boots, so the first install already uses it.
+usePackageManager({
+  lesson: () => props.lesson,
+  current: () => sandbox.options.process.packageManager,
+  setPackageManager,
+})
 
 // Which panel the Lesson/Sandbox toggle shows when the container is too narrow for the side-by-side layout. The
 // layout itself is CSS-only (container queries), so first paint needs no JS.

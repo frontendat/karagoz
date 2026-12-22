@@ -1,7 +1,13 @@
 import { isMap, isSeq, LineCounter, parseDocument } from 'yaml'
 import type { Node } from 'yaml'
 
-import type { EditorDirective, Lesson, LineSpec, Step } from '../types'
+import type {
+  EditorDirective,
+  Lesson,
+  LineSpec,
+  PackageManager,
+  Step,
+} from '../types'
 
 export type BlockRule = 'invalid-value' | 'malformed-yaml' | 'unknown-key'
 
@@ -130,7 +136,12 @@ const checkKeys = (
 }
 
 /** The lesson-wide settings of a `krgz-lesson` block: the `Lesson` fields that are not chapters or files. */
-export type LessonBlock = Pick<Lesson, 'immutable' | 'hidden' | 'reinstall'>
+export type LessonBlock = Pick<
+  Lesson,
+  'immutable' | 'hidden' | 'reinstall' | 'packageManager'
+>
+
+const PACKAGE_MANAGERS: PackageManager[] = ['npm', 'pnpm', 'yarn']
 
 const LESSON_PATTERN_KEYS = ['immutable', 'hidden', 'reinstall'] as const
 
@@ -138,13 +149,24 @@ export const readLessonBlock = (
   data: Record<string, unknown>,
   report: NoteBlockIssue,
 ): LessonBlock => {
-  checkKeys(data, [...LESSON_PATTERN_KEYS], '', report)
+  checkKeys(data, [...LESSON_PATTERN_KEYS, 'packageManager'], '', report)
   const out: LessonBlock = {}
   for (const key of LESSON_PATTERN_KEYS) {
     if (!(key in data)) continue
     const value = data[key]
     if (isStrings(value)) out[key] = value
     else report('invalid-value', key, `${key} must be a list of paths.`)
+  }
+  if ('packageManager' in data) {
+    const pm = data.packageManager
+    if (PACKAGE_MANAGERS.includes(pm as PackageManager))
+      out.packageManager = pm as PackageManager
+    else
+      report(
+        'invalid-value',
+        'packageManager',
+        `packageManager must be one of ${PACKAGE_MANAGERS.join(', ')}.`,
+      )
   }
   return out
 }

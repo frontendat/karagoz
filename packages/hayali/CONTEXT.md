@@ -47,7 +47,7 @@ The single Markdown source of one lesson, compiled by `parseLesson` to a `Lesson
 _Avoid_: Lesson document, lesson script
 
 **Lesson Block**:
-The optional `krgz-lesson` fence before the first chapter heading, holding lesson-wide config (`immutable`, `hidden`, `reinstall`).
+The optional `krgz-lesson` fence before the first chapter heading, holding lesson-wide config (`immutable`, `hidden`, `reinstall`, `packageManager`).
 _Avoid_: Frontmatter, header
 
 **Step Block**:
