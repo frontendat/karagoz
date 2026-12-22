@@ -151,8 +151,11 @@ useResizeObserver(panelControl, (entries) => {
     '1'
 })
 
-const { actualShownPanels, isShown, togglePanel, toggleDrawer } =
-  useSandboxPanels(availablePanels, shownPanels, multiPanel)
+const { actualShownPanels, isShown, togglePanel } = useSandboxPanels(
+  availablePanels,
+  shownPanels,
+  multiPanel,
+)
 </script>
 
 <template>
@@ -172,7 +175,6 @@ const { actualShownPanels, isShown, togglePanel, toggleDrawer } =
         :hide-solve-button="hideSolveButton"
         :hide-theme-toggle="hideThemeToggle"
         :shown-panels="actualShownPanels"
-        @toggle-drawer="toggleDrawer"
         @solve="$emit('solve')"
         @toggle="togglePanel($event)"
       >

@@ -1,4 +1,4 @@
-import { computed, ref, watch, type Ref } from 'vue'
+import { computed, watch, type Ref } from 'vue'
 
 import { type Panel } from '../types'
 import { toPanelRecord } from '../utils/toPanelRecord.ts'
@@ -56,14 +56,6 @@ export const useSandboxPanels = (
   }
   resolveInitialShownPanels()
 
-  /**
-   * Last drawer panel that was shown, so the close icon can reopen it once the drawer is
-   * collapsed.
-   */
-  const lastDrawerPanel = ref<Panel | undefined>(
-    DRAWER_PANELS.find((panel) => shownPanels.value.includes(panel)),
-  )
-
   const actualShownPanels = computed(() =>
     multiPanel.value ? shownPanels.value : shownPanels.value.slice(0, 1),
   )
@@ -100,23 +92,6 @@ export const useSandboxPanels = (
     shownPanels.value = isCurrentlyShown
       ? withoutDrawerPanels
       : [...withoutDrawerPanels, panel]
-    if (!isCurrentlyShown) lastDrawerPanel.value = panel
-  }
-
-  /**
-   * Toggles the drawer: collapses it if a drawer panel is shown, otherwise reopens the last
-   * shown drawer panel.
-   */
-  const toggleDrawer = () => {
-    if (!lastDrawerPanel.value) return
-    const isDrawerShown = DRAWER_PANELS.some((p) =>
-      shownPanels.value.includes(p),
-    )
-    if (isDrawerShown) {
-      shownPanels.value = dropDrawerPanels(shownPanels.value)
-      return
-    }
-    togglePanel(lastDrawerPanel.value)
   }
 
   const isShown = computed(() => toPanelRecord(actualShownPanels.value))
@@ -125,6 +100,5 @@ export const useSandboxPanels = (
     actualShownPanels,
     isShown,
     togglePanel,
-    toggleDrawer,
   }
 }
