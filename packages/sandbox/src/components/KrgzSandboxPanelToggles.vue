@@ -113,6 +113,16 @@ watch(
   { immediate: true },
 )
 
+// The splitter does not reliably keep a collapsed panel at its new `collapsedSize` when the
+// container height changes (it can snap to `min-size` instead), so re-apply it once it has settled.
+watch(
+  drawerCollapsedSize,
+  (size) => {
+    if (!isDrawerShown.value) drawerPanel.value?.resize(size)
+  },
+  { flush: 'post' },
+)
+
 // A freshly (re)mounted panel starts neither collapsed nor expanded by our doing, so if it mounts
 // already meant to be shown (initial render, or `availablePanels` toggling processes/terminal
 // on later), the watcher above never fires (nothing changed) and it's left un-expanded.
