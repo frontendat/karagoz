@@ -1,5 +1,12 @@
 # @karagoz/sandbox
 
+## 1.2.1
+
+### Patch Changes
+
+- Keep the collapsed processes/terminal drawer collapsed when the sandbox height changes.
+- @karagoz/shared@1.2.1
+
 ## 1.2.0
 
 ### Minor Changes

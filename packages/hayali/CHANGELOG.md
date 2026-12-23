@@ -1,5 +1,13 @@
 # @karagoz/hayali
 
+## 1.2.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @karagoz/sandbox@1.2.1
+  - @karagoz/shared@1.2.1
+
 ## 1.2.0
 
 ### Minor Changes
