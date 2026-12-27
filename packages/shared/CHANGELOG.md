@@ -1,5 +1,11 @@
 # @karagoz/shared
 
+## 1.2.2
+
+### Patch Changes
+
+- Keep highlighted lines and `goToLine` when the editor loads new file contents, such as on a lesson step change. Also close the editor's file watcher when its tab closes.
+
 ## 1.2.1
 
 No changes in this release.
