@@ -23,6 +23,8 @@ export const useSandboxEditorViews = (
   // Highlighted ranges requested per path, kept around after a tab closes so they can be
   // re-applied if the same file is opened again.
   const highlighted = new Map<string, HighlightLines[]>()
+  // Last line gone to per path, until the learner interacts with that editor.
+  const targetLines = new Map<string, number>()
 
   const lineRange = (
     doc: EditorView['state']['doc'],
@@ -36,6 +38,26 @@ export const useSandboxEditorViews = (
     }
   }
 
+  /** Replaces the editor's decorations with the stored ones, so repeated calls never stack. */
+  const applyHighlights = (path: string, view: EditorView) => {
+    view.dispatch({
+      effects: [
+        clearHighlightRanges.of(null),
+        ...(highlighted.get(path) ?? []).map((lines) =>
+          addHighlightRange.of(lineRange(view.state.doc, lines)),
+        ),
+      ],
+    })
+  }
+
+  const moveCursor = (view: EditorView, line: number) => {
+    const { from } = lineRange(view.state.doc, line)
+    view.dispatch({
+      selection: EditorSelection.cursor(from),
+      effects: EditorView.scrollIntoView(from, { y: 'center' }),
+    })
+  }
+
   /**
    * Register a file path's `EditorView` instance. Called internally by `KrgzEditor` once
    * CodeMirror is ready. Re-applies any highlights previously requested for this path.
@@ -44,11 +66,7 @@ export const useSandboxEditorViews = (
    */
   const registerView = (path: string, view: EditorView) => {
     views.set(path, view)
-    for (const lines of highlighted.get(path) ?? []) {
-      view.dispatch({
-        effects: addHighlightRange.of(lineRange(view.state.doc, lines)),
-      })
-    }
+    applyHighlights(path, view)
   }
 
   /**
@@ -59,6 +77,28 @@ export const useSandboxEditorViews = (
    */
   const unregisterView = (path: string) => {
     views.delete(path)
+    targetLines.delete(path)
+  }
+
+  /**
+   * Re-apply highlighted lines and the last `goToLine` after file contents replaced the editor's
+   * document. Called internally by `KrgzEditor`.
+   * @param path
+   * @param view
+   */
+  const handleDocumentLoad = (path: string, view: EditorView) => {
+    applyHighlights(path, view)
+    const line = targetLines.get(path)
+    if (line !== undefined) moveCursor(view, line)
+  }
+
+  /**
+   * Stop re-applying the last `goToLine` for a file. Called internally by `KrgzEditor` once the
+   * learner clicks or types in the editor.
+   * @param path
+   */
+  const forgetTargetLine = (path: string) => {
+    targetLines.delete(path)
   }
 
   const resolveTargetPath = (path?: string, open = true) => {
@@ -95,18 +135,8 @@ export const useSandboxEditorViews = (
     const targetPath = resolveTargetPath(path, open)
     if (!targetPath) return
     highlighted.set(targetPath, [...(highlighted.get(targetPath) ?? []), lines])
-    if (!open) {
-      const view = views.get(targetPath)
-      view?.dispatch({
-        effects: addHighlightRange.of(lineRange(view.state.doc, lines)),
-      })
-      return
-    }
-    const view = await getReadyView(targetPath)
-    if (!view) return
-    view.dispatch({
-      effects: addHighlightRange.of(lineRange(view.state.doc, lines)),
-    })
+    const view = open ? await getReadyView(targetPath) : views.get(targetPath)
+    if (view) applyHighlights(targetPath, view)
   }
 
   /**
@@ -126,11 +156,8 @@ export const useSandboxEditorViews = (
     if (!targetPath) return
     const view = await getReadyView(targetPath)
     if (!view) return
-    const { from } = lineRange(view.state.doc, line)
-    view.dispatch({
-      selection: EditorSelection.cursor(from),
-      effects: EditorView.scrollIntoView(from, { y: 'center' }),
-    })
+    targetLines.set(targetPath, line)
+    moveCursor(view, line)
     if (focus) view.focus()
   }
 
@@ -148,10 +175,11 @@ export const useSandboxEditorViews = (
 
   /**
    * Clear highlighted lines across every open editor, not just one path, including ones retained
-   * for when a tab is reopened.
+   * for when a tab is reopened. Also forgets every pending `goToLine`.
    */
   const clearAllHighlightedLines = () => {
     highlighted.clear()
+    targetLines.clear()
     for (const view of views.values()) {
       view.dispatch({ effects: clearHighlightRanges.of(null) })
     }
@@ -160,6 +188,8 @@ export const useSandboxEditorViews = (
   return {
     registerView,
     unregisterView,
+    handleDocumentLoad,
+    forgetTargetLine,
     highlightLines,
     goToLine,
     clearHighlightedLines,

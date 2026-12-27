@@ -3,6 +3,7 @@ import { LanguageDescription } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
 import { EditorState, Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
+import type { IFSWatcher } from '@webcontainer/api'
 import { computedAsync, useDark, useDebounceFn } from '@vueuse/core'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Codemirror } from 'vue-codemirror'
@@ -42,8 +43,15 @@ const isDark = useDark()
 
 watch(
   () => (sandbox.container.value ? props.path : undefined),
-  async (path) => {
+  async (path, _, onCleanup) => {
     if (path === undefined) return // Also ensures that container instance exists.
+    // Registered before the first `await`, so it cannot miss a path change or unmount.
+    let stale = false
+    let watcher: IFSWatcher | undefined
+    onCleanup(() => {
+      stale = true
+      watcher?.close()
+    })
     const container = sandbox.container.value!
     contents.value = path
       ? await container.fs.readFile(path, 'utf-8').catch(() => {
@@ -51,15 +59,14 @@ watch(
           return ''
         })
       : ''
-    const watcher = container.fs.watch(path, async (event) => {
+    if (stale) return
+    watcher = container.fs.watch(path, async (event) => {
       if (event !== 'change') return
       const newContents = await container.fs.readFile(path, 'utf-8')
       if (newContents !== contents.value) {
         contents.value = newContents
       }
     })
-
-    return () => watcher.close()
   },
   { immediate: true },
 )
@@ -83,8 +90,26 @@ const theme = computed(
     codemirrorDefaultTheme[themeKey.value],
 )
 
+// Tells file contents loaded into the editor apart from the learner's own edits.
+const trackDocument = [
+  EditorView.updateListener.of(({ docChanged, state, view }) => {
+    if (!docChanged || !props.path || contents.value === null) return
+    if (state.doc.eq(state.toText(contents.value)))
+      sandbox.editorViews.handleDocumentLoad(props.path, view)
+    else sandbox.editorViews.forgetTargetLine(props.path)
+  }),
+  EditorView.domEventHandlers({
+    mousedown: () => {
+      if (props.path) sandbox.editorViews.forgetTargetLine(props.path)
+    },
+    keydown: () => {
+      if (props.path) sandbox.editorViews.forgetTargetLine(props.path)
+    },
+  }),
+]
+
 const extensions = computed(() =>
-  [langPack.value, ...theme.value, ...highlightExtension].filter(
+  [langPack.value, ...theme.value, ...highlightExtension, trackDocument].filter(
     (ext): ext is Extension => !!ext,
   ),
 )
